@@ -1,9 +1,14 @@
-"""BWF scoring conformance gate: rally.score_match / _implied_winner_obs against the
-independent reference of deliverables/DELIVERY_R2 (bwf_ref, written from the BWF Laws
-of Badminton). Every score vector (hand-written singles 40 + doubles 22, random
-singles 2000 + doubles 2000, 5 new-match probes) must agree on EVERY field of EVERY
-rally, and every infer vector (200) on the implied winner. Vectors are copied into
-tests/data/bwf_r2 (sha256 in SHA256SUMS = DELIVERY_R2 MANIFEST.json).
+"""BWF scoring conformance gate for rally.score_match / _implied_winner_obs.
+
+1. Always: tests/bwf_reference.py, an independent referee written from the BWF Laws of
+   Badminton (Laws 7, 8, 10, 11), plays thousands of seeded random matches in many formats
+   (singles / doubles, 1-3 games to win, short and long games, caps, interval or none, custom
+   doubles starters, unknown winners, recordings that run into further matches); every field
+   of every rally must agree, and so must the winner implied by the next serve.
+2. When present: the delivered vectors of deliverables/DELIVERY_R2 (bwf_ref; hand-written
+   singles 40 + doubles 22, random singles 2000 + doubles 2000, 5 new-match probes, 200 infer
+   vectors) copied into tests/data/bwf_r2 (sha256 in SHA256SUMS = DELIVERY_R2 MANIFEST.json).
+   That delivery is not distributed with this repository; without it those tests skip.
 
 App <-> reference: 'rally' -> 'index'; start_frame, end_frame, observed_server are
 app-only; reason 'winner_unknown' = 'unknown_winner'. The app's other reasons
@@ -19,12 +24,17 @@ import hashlib
 import json
 from pathlib import Path
 
+import random
+
 import pytest
 
 from app.services.tracking import rally
 from app.services.tracking.data_types import RallyV2
+from tests.bwf_reference import Format, Referee
 
 DATA = Path(__file__).parent / "data" / "bwf_r2"
+needs_delivery = pytest.mark.skipif(not (DATA / "SHA256SUMS").exists(),
+                                    reason="DELIVERY_R2 vectors not distributed with this repository")
 SCORE_FILES = ("hand_singles.jsonl", "hand_doubles.jsonl", "app_probes.jsonl",
                "random_singles.jsonl.gz", "random_doubles.jsonl.gz")
 ROW_KEYS = ("index", "game", "server", "service_court", "winner", "score", "games",
@@ -72,6 +82,7 @@ def first_diff(got: list[dict], want: list[dict]) -> str | None:
     return None
 
 
+@needs_delivery
 def test_vectors_are_the_delivered_ones():
     want = dict(line.split()[::-1] for line in (DATA / "SHA256SUMS").read_text().splitlines() if line.strip())
     assert set(want) == set(SCORE_FILES) | {"infer.jsonl"}
@@ -79,6 +90,7 @@ def test_vectors_are_the_delivered_ones():
         assert hashlib.sha256((DATA / name).read_bytes()).hexdigest() == sha, name
 
 
+@needs_delivery
 @pytest.mark.parametrize("name", SCORE_FILES)
 def test_score_vectors_agree_on_every_field(name):
     cases = load(name)
@@ -94,6 +106,7 @@ def test_score_vectors_agree_on_every_field(name):
     assert not bad, f"{len(bad)}/{len(cases)} cases differ, first: " + "; ".join(bad[:10])
 
 
+@needs_delivery
 def test_infer_vectors_implied_winner():
     """Winner implied by what is seen at the start of the next rally (server side,
     service court, doubles server / receiver player), after replaying `history`."""
@@ -113,6 +126,94 @@ def test_infer_vectors_implied_winner():
             bad.append(f"{c['id']}: {got} != {c['expected']['winner']} (next {c['next']})")
     print(f"\n[bwf] infer.jsonl: {len(cases) - len(bad)}/{len(cases)}")
     assert len(cases) == 200 and not bad, "; ".join(bad[:10])
+
+
+# ── independent referee, seeded random matches ───────────────────────────────
+
+def _random_format(rng: random.Random, doubles: bool) -> Format:
+    points = rng.choice([5, 7, 11, 15, 21, 21, 21])
+    cap = rng.choice([points, points + 2, points + 4, 30 if points == 21 else points + 9, 99])
+    interval = rng.choice([0, (points + 1) // 2, (points + 1) // 2])
+    starters = {}
+    if doubles:
+        for pair, players in (("A", ("A1", "A2")), ("B", ("B1", "B2"))):
+            if rng.random() < 0.5:
+                starters[pair] = [rng.choice(players) for _ in range(rng.randint(0, 3))]
+    return Format(games_to_win=rng.choice([1, 2, 2, 2, 3]), points=points, cap=cap, interval=interval,
+                  doubles=doubles, starters=starters, first_server=rng.choice(["near", "far"]))
+
+
+def _random_winners(rng: random.Random, n: int) -> list[str]:
+    """Streaky rallies (deuce, caps, comebacks) with a few unknown winners."""
+    out, p = [], rng.uniform(0.3, 0.7)
+    for _ in range(n):
+        if rng.random() < 0.05:
+            p = min(0.9, max(0.1, p + rng.uniform(-0.25, 0.25)))
+        out.append("unknown" if rng.random() < 0.04 else ("near" if rng.random() < p else "far"))
+    return out
+
+
+@pytest.mark.parametrize("doubles", [False, True], ids=["singles", "doubles"])
+def test_score_match_agrees_with_independent_referee(doubles):
+    rng = random.Random(20261202 + doubles)
+    bad, n_rows = [], 0
+    for case in range(1500):
+        fmt = _random_format(rng, doubles)
+        winners = _random_winners(rng, rng.randint(1, 260))
+        got = rally.score_match([RallyV2(start_frame=i, end_frame=i, winner=w, confidence=1.0)
+                                 for i, w in enumerate(winners)],
+                                first_server=fmt.first_server, games_to_win=fmt.games_to_win,
+                                points=fmt.points, cap=fmt.cap, interval=fmt.interval,
+                                doubles=doubles, starters=fmt.starters or None)
+        got = [{k: v for k, v in r.items() if k not in ("start_frame", "end_frame")} for r in got]
+        want = Referee(fmt).rows(winners)
+        n_rows += len(want)
+        for g, w in zip(got, want):
+            diff = sorted(k for k in set(g) | set(w) if g.get(k) != w.get(k))
+            if diff:
+                bad.append(f"case {case} {fmt} rally {w['rally']}: {diff[0]} = {g.get(diff[0])!r}, "
+                           f"referee {w.get(diff[0])!r}")
+                break
+        assert len(got) == len(want)
+    print(f"\n[bwf] referee {'doubles' if doubles else 'singles'}: 1500 cases, {n_rows} rallies")
+    assert n_rows > 100_000
+    assert not bad, f"{len(bad)} cases differ, first: " + "; ".join(bad[:5])
+
+
+@pytest.mark.parametrize("doubles", [False, True], ids=["singles", "doubles"])
+def test_implied_winner_agrees_with_independent_referee(doubles):
+    rng = random.Random(7_000 + doubles)
+    keys = ["server", "service_court"] + (["server_player", "receiver_player"] if doubles else [])
+    seen_kinds = {"near": 0, "far": 0, "unknown": 0}
+    for case in range(400):
+        fmt = _random_format(rng, doubles)
+        history = _random_winners(rng, rng.randint(0, 120))
+        ref = Referee(fmt)
+        st = rally._Score(fmt.first_server, fmt.games_to_win, fmt.points, fmt.cap, fmt.interval,
+                          doubles, fmt.starters or None)
+        for w in history:
+            if w in rally.SIDES:
+                st.point(w)
+            else:
+                st.begin()
+        # observations: what the true next rally shows, a subset of it, or something contradictory
+        truth_end = rng.choice(["near", "far"])
+        nxt, _ = ref.play(ref.state_after(history), truth_end)
+        nxt, _ = ref.opened(nxt)
+        c = ref.court(nxt)
+        full = {"server": ref.end_of(nxt, nxt.server), "service_court": c}
+        if doubles:
+            full["server_player"] = ref.in_court(nxt, nxt.server, c)
+            full["receiver_player"] = ref.in_court(nxt, "B" if nxt.server == "A" else "A", c)
+        obs = {k: full[k] for k in rng.sample(keys, rng.randint(1, len(keys)))}
+        if rng.random() < 0.15:
+            k = rng.choice(list(obs))
+            obs[k] = {"near": "far", "far": "near", "right": "left", "left": "right",
+                      "A1": "A2", "A2": "A1", "B1": "B2", "B2": "B1"}[obs[k]]
+        got, want = rally._implied_winner_obs(st, obs), ref.implied_winner(history, obs)
+        assert got == want, (case, fmt, history, obs, got, want)
+        seen_kinds[want] += 1
+    assert min(seen_kinds.values()) > 0, seen_kinds     # both winners and ambiguity exercised
 
 
 # ── the four DELIVERY_R2 findings, stated directly ───────────────────────────

@@ -249,6 +249,19 @@ class RunningJob:
         self.thread.join(timeout=10)
 
 
+def public_error(exc: BaseException) -> str:
+    """The failure sentence stored on the job and shown on the phone. Content verdicts
+    (AnalysisUnusable) pass through verbatim: the app matches those exact sentences to decide
+    that a retry cannot help. Anything else is summarised without server internals (paths,
+    stack frames); the full exception is in the worker log."""
+    from app.services.tracking import tasks
+    if isinstance(exc, tasks.AnalysisUnusable):
+        return str(exc)[:2000]
+    if isinstance(exc, FileNotFoundError):
+        return '服务器上找不到这场比赛的录像，请删除后重新录制上传'
+    return f'云端分析出错（{type(exc).__name__}），请稍后点重试'
+
+
 def execute(job_id, *, compute=None, connection_factory=connect):
     """One actual attempt. Duplicate deliveries do no model work; results are fenced."""
     from app.services.tracking import tasks
@@ -286,7 +299,7 @@ def execute(job_id, *, compute=None, connection_factory=connect):
                             available_at=now()+interval '30 seconds',dispatched_at=NULL,
                             finished_at=CASE WHEN %s THEN now() ELSE NULL END WHERE id=%s""",
                             ('failed' if terminal else 'retry','failed' if terminal else 'retry',
-                             str(exc)[:2000],terminal,job_id))
+                             public_error(exc),terminal,job_id))
                         if terminal:
                             cur.execute("UPDATE matches SET status='failed' WHERE id=%s", (job['match_id'],))
                 except JobInterrupted:

@@ -10,7 +10,12 @@ final class FallbackTests: XCTestCase {
     let config = CourtCalibrationConfig.default
 
     func testFallbackMatchesPython() throws {
-        for c in try XCTUnwrap(fixture("fallback")["cases"]?.array) {
+        // ~28 MB of per-frame planes, so (like TestData/sweep2) not committed:
+        // `python -m scripts.swift_fixtures.court fallback` in backend/ to run this set.
+        guard let fb = try? fixture("fallback") else {
+            throw XCTSkip("run `python -m scripts.swift_fixtures.court fallback` in backend/ first")
+        }
+        for c in try XCTUnwrap(fb["cases"]?.array) {
             let name = c["name"]!.string!
             let sz = c["size"]!.ints, size = ImageSize(width: sz[0], height: sz[1])
             let truth = try XCTUnwrap(c["true"]?.cameraModel)

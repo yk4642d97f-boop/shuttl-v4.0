@@ -18,7 +18,7 @@ struct Acknowledgement: Identifiable, Hashable {
 
 enum Acknowledgements {
     static let sections: [(title: String, note: String?, items: [Acknowledgement])] = [
-        ("羽毛球检测模型", nil, [
+        ("羽毛球检测模型", "在 Shuttl 云端运行", [
             Acknowledgement(id: "tracknetv3", name: "TrackNetV3", role: "羽毛球检测网络与预训练权重",
                             copyright: "Copyright (c) 2024 qaz812345", licence: "MIT",
                             files: ["MIT-TrackNetV3"], link: "github.com/qaz812345/TrackNetV3"),
@@ -188,7 +188,7 @@ struct AcknowledgementsView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             AppDivider()
-            Text("Shuttl 使用了 Apple 的 Vision、Core ML、AVFoundation、MetricKit 等系统框架。iPhone 是 Apple Inc. 的商标。App 图标和其他美术由 Shuttl 团队制作。")
+            Text("Shuttl 使用了 Apple 的 AVFoundation、Core Motion、SwiftData、MetricKit 等系统框架；羽毛球检测、标定与比赛分析在 Shuttl 云端完成。iPhone 是 Apple Inc. 的商标。App 图标和其他美术由 Shuttl 团队制作。")
                 .font(AppFont.caption)
                 .foregroundStyle(Color.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)

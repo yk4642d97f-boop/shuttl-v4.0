@@ -3,7 +3,7 @@ import Foundation
 import simd
 import ShuttlCore
 
-/// A synthetic but physically plausible on-device analysis for demo mode, so the
+/// A synthetic but physically plausible cloud analysis archive for demo mode, so the
 /// results screens (landings, score, movement heatmap) can be reviewed without a
 /// real recording. Deterministic for a given seed.
 enum DemoAnalysis {

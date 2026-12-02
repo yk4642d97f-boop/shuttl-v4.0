@@ -5,7 +5,7 @@ import ShuttlResultsUI
 // The only file that imports ShuttlResultsUI: that package has its own `ShotPoint`
 // (a landing stamp), which would collide with the app's SwiftData `ShotPoint`.
 
-/// A match's full on-device analysis, loaded once from Documents/Analyses.
+/// A match's full analysis archive (from the cloud), loaded once from Documents/Analyses.
 @MainActor
 @Observable
 final class OnDeviceResultsModel {
@@ -102,7 +102,7 @@ struct OnDeviceResultsSection: View {
     }
 }
 
-/// The hero figure for a match analysed on the phone: fastest smash, else fastest shot.
+/// The hero figure for a match with a full analysis archive: fastest smash, else fastest shot.
 extension OnDeviceResultsModel {
     var heroSpeedKmh: Double? {
         guard let summary = viewModel?.summary else { return nil }

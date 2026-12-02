@@ -1736,7 +1736,9 @@ def score_match(rallies: list[RallyV2], first_server: str = "near", games_to_win
                 min_confidence: float = 0.5, points: int = 21, cap: int = 30, interval: int = 11,
                 doubles: bool = False, starters: dict | None = None) -> list[dict]:
     """Running BWF score after every rally (see module docstring). Conformance:
-    tests/test_bwf_conformance.py runs every DELIVERY_R2 score vector.
+    tests/test_bwf_conformance.py checks every field of every rally against an independent
+    referee (tests/bwf_reference.py) on thousands of random matches, and runs the
+    DELIVERY_R2 score vectors when they are present.
 
     Per rally: rally (index), start_frame, end_frame, game, server (expected
     physical side from the rules), observed_server (first hitter),

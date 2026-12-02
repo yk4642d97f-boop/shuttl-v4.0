@@ -16,6 +16,7 @@ final class ResultsTests: XCTestCase {
     private let realPrefix = "results_match2_1_04_04"
 
     func testRealAnalysisDecodesAndSummaryMatchesPython() throws {
+        try requireFixture(realFixture)
         let analysis = try loadAnalysisFixture(realFixture)
         let model = MatchResultViewModel(analysis: analysis)
         let expected = jsonObject(try loadJSONFixture("\(realPrefix)_summary"))
@@ -36,6 +37,7 @@ final class ResultsTests: XCTestCase {
     }
 
     func testSecondRealAnalysisAlsoDecodes() throws {
+        try requireFixture("results_match2_1_03_03_analysis")
         let analysis = try loadAnalysisFixture("results_match2_1_03_03_analysis")
         let model = MatchResultViewModel(analysis: analysis)
         XCTAssertEqual(model.summary.totalRallies, 1)
@@ -45,6 +47,7 @@ final class ResultsTests: XCTestCase {
     }
 
     func testMovementStatsMatchPythonReference() throws {
+        try requireFixture(realFixture)
         let model = MatchResultViewModel(analysis: try loadAnalysisFixture(realFixture))
         for side in [CourtSide.near, .far] {
             let name = side == .near ? "near" : "far"
@@ -135,19 +138,25 @@ final class ResultsTests: XCTestCase {
 
     #if os(macOS)
     func testRenderEveryScreenAtDefaultAndLargeDynamicType() throws {
-        let real = MatchResultViewModel(analysis: try loadAnalysisFixture(realFixture))
         let synthetic = MatchResultViewModel(analysis: syntheticAnalysis(camera: nil, includeDoubles: true))
         let output = URL(fileURLWithPath: "/tmp/shuttl_results_ui", isDirectory: true)
+        try? FileManager.default.removeItem(at: output)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
-        try render(MatchResultView(viewModel: real), named: "real_overview_default", in: output, dynamicType: .large)
-        try render(MatchResultView(viewModel: real), named: "real_overview_large", in: output, dynamicType: .accessibility3)
-        try render(CourtDiagramView(viewModel: real), named: "real_court_default", in: output, dynamicType: .large)
-        try render(RallyListView(viewModel: real), named: "real_rallies_default", in: output, dynamicType: .large)
+        // With the real-clip fixture every screen renders from it; without it, from a calibrated
+        // synthetic doubles match (still every screen, incl. the metric court and movement views).
+        let haveReal = hasFixture(realFixture)
+        let real = haveReal ? MatchResultViewModel(analysis: try loadAnalysisFixture(realFixture))
+                            : MatchResultViewModel(analysis: syntheticAnalysis(camera: syntheticCamera(), includeDoubles: true))
+        let tag = haveReal ? "real" : "synthetic"
+        try render(MatchResultView(viewModel: real), named: "\(tag)_overview_default", in: output, dynamicType: .large)
+        try render(MatchResultView(viewModel: real), named: "\(tag)_overview_large", in: output, dynamicType: .accessibility3)
+        try render(CourtDiagramView(viewModel: real), named: "\(tag)_court_default", in: output, dynamicType: .large)
+        try render(RallyListView(viewModel: real), named: "\(tag)_rallies_default", in: output, dynamicType: .large)
         if let rally = real.rallies.first {
-            try render(RallyDetailView(rally: rally), named: "real_rally_detail_large", in: output, dynamicType: .accessibility3)
+            try render(RallyDetailView(rally: rally), named: "\(tag)_rally_detail_large", in: output, dynamicType: .accessibility3)
         }
-        try render(PlayerMovementView(viewModel: real), named: "real_movement_default", in: output, dynamicType: .large)
+        try render(PlayerMovementView(viewModel: real), named: "\(tag)_movement_default", in: output, dynamicType: .large)
         try render(MatchResultView(viewModel: synthetic), named: "edge_no_camera_large", in: output, dynamicType: .accessibility3)
         let empty = MatchResultViewModel(analysis: MatchAnalysis(
             meta: VideoMeta(fps: 30, width: 1280, height: 720, nFrames: 0, timestamps: [])))

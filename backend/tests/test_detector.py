@@ -439,13 +439,22 @@ def test_motion_detector_finds_moving_white_dot() -> None:
 
 
 def test_motion_detector_speed_720p_cpu() -> None:
-    """≥150 fps at 1280x720 on CPU, measured in process CPU time (all threads) so the check
-    is conservative for an idle machine and not flaky on a shared, oversubscribed one."""
+    """≥150 fps at 1280x720 on CPU, measured in process CPU time so the check is conservative
+    for an idle machine and not flaky on a shared, oversubscribed one. OpenCV runs single-
+    threaded here: on many-core hosts its idle pool threads spin and bill CPU time that is not
+    the detector's work (32 cores: 581 fps wall clock but "34 fps" of CPU time)."""
     import time
+
+    import cv2
 
     frames, _ = _motion_clip(n=120, seed=1)
     det = D.MotionDetector()
-    c0 = time.process_time()
-    det.detect_frames(D.array_source(frames), 1280, 720, 30.0, len(frames))
-    fps = len(frames) / (time.process_time() - c0)
+    threads = cv2.getNumThreads()
+    cv2.setNumThreads(1)
+    try:
+        c0 = time.process_time()
+        det.detect_frames(D.array_source(frames), 1280, 720, 30.0, len(frames))
+        fps = len(frames) / (time.process_time() - c0)
+    finally:
+        cv2.setNumThreads(threads)
     assert fps >= 150, f"{fps:.0f} fps (CPU time)"

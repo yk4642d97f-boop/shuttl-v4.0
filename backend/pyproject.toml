@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "shuttlevision-backend"
-version = "0.1.0"
-description = "ShuttleVision AI badminton analysis backend"
+name = "shuttl-backend"
+version = "4.0.0"
+description = "Shuttl cloud badminton analysis backend (API, job runner, tracking pipeline)"
 requires-python = ">=3.12"
 dependencies = []
 

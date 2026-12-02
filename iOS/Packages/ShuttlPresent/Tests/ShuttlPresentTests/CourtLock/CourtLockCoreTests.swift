@@ -200,7 +200,9 @@ final class CourtLockCoreTests: XCTestCase {
 
     func testManualLockLocksImmediatelyAndInvalidatesOlderGeneration() {
         var core = CourtLockCore()
-        core.offer(F.frame(0))
+        // A 640x360 frame worked at 480x270 (0.75x), like 1920x1080 → 1440x810 on device:
+        // the full-resolution focal hint must reach the calibrator scaled by the same 0.75.
+        core.offer(FrameDownsampler(workingLongSide: 480).frame(from: F.texture(), time: 0))
         let inFlight = core.plan(focalHintPx: 1440)!
         XCTAssertEqual(inFlight.focalHintPx ?? 0, 1440 * 0.75, accuracy: 1e-6)
         let manual = F.camera(dx: 2)

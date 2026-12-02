@@ -239,12 +239,12 @@ def main():
     parser = argparse.ArgumentParser(description="Download and preprocess TrackNetV4 dataset")
     parser.add_argument(
         "--raw-dir",
-        default="/path/to/shuttl/backend/ml/data/raw",
+        default=str(Path(__file__).resolve().parent / "data/raw"),
         help="Directory to store downloaded raw data",
     )
     parser.add_argument(
         "--processed-dir",
-        default="/path/to/shuttl/backend/ml/data/processed",
+        default=str(Path(__file__).resolve().parent / "data/processed"),
         help="Directory to write training-format samples",
     )
     parser.add_argument(

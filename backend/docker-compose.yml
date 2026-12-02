@@ -3,6 +3,9 @@ x-backend-environment: &backend-environment
   REDIS_URL: redis://redis:6379/0
   STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
   MEDIA_DIR: /app/media
+  # This compose file is the development stack (uvicorn --reload); a deployment must set
+  # ENVIRONMENT=production and a real SECRET_KEY (the API refuses placeholders there).
+  ENVIRONMENT: ${ENVIRONMENT:-development}
 
 services:
   api:

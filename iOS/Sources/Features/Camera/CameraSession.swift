@@ -266,7 +266,7 @@ final class CameraSession: NSObject, ObservableObject {
 // once at init, and `session.isRunning`, a thread-safe read).
 
 final class CaptureGraph: NSObject, @unchecked Sendable {
-    let queue = DispatchQueue(label: "com.shuttlevision.camera", qos: .userInteractive)
+    let queue = DispatchQueue(label: "com.shuttl.camera", qos: .userInteractive)
     let session = AVCaptureSession()
     let movieOutput = AVCaptureMovieFileOutput()
     private let videoOutput = AVCaptureVideoDataOutput()

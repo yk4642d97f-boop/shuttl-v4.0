@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import os
+from pathlib import Path
 from dataclasses import dataclass, field
 from functools import lru_cache
 
@@ -625,8 +626,7 @@ def test_with_sim_module_if_available():
     assert tp >= 0.75 * nt and tp >= 0.88 * nd, (tp, nt, nd)
 
 
-REAL = ("/path/to/shuttl/backend/ml/data/raw/shuttlecock_trajectory/"
-        "TrackNetV2/Test")
+REAL = str(Path(__file__).resolve().parents[1] / "ml/data/raw/shuttlecock_trajectory/TrackNetV2/Test")
 
 
 @pytest.mark.skipif(not os.path.isdir(REAL), reason="TrackNetV2 Test labels not present")
