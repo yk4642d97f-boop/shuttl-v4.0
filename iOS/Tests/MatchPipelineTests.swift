@@ -348,7 +348,7 @@ final class MatchPipelineTests: XCTestCase {
 
         XCTAssertEqual(match.status, .failed)
         XCTAssertEqual(match.pipelineStep, .analyze)
-        XCTAssertTrue(match.failureReason?.contains("Celery") == true, match.failureReason ?? "nil")
+        XCTAssertEqual(match.failureReason, "云端分析迟迟没有开始，请稍后点重试")
     }
 
     func testMissingLocalVideoFailsWithoutNetwork() async throws {
@@ -574,7 +574,7 @@ final class MatchPipelineTests: XCTestCase {
 
     func testFailureReasonsAreReadable() {
         XCTAssertEqual(MatchPipeline.failureReason(for: APIError.serverError(401, "x")), "登录已过期，请重新登录后点重试")
-        XCTAssertTrue(MatchPipeline.failureReason(for: APIError.networkError(URLError(.cannotConnectToHost))).contains("同一 Wi-Fi"))
+        XCTAssertTrue(MatchPipeline.failureReason(for: APIError.networkError(URLError(.cannotConnectToHost))).contains("检查网络"))
         XCTAssertTrue(MatchPipeline.failureReason(for: APIError.uploadFailed("视频文件过大，服务器拒收")).contains("过大"))
         XCTAssertTrue(MatchPipeline.failureReason(for: PipelineError.analysisFailed(nil)).contains("光线"))
         // Celery reports the worker's AnalysisUnusable as its repr.
@@ -612,7 +612,7 @@ final class MatchPipelineTests: XCTestCase {
             _ = try await poller.waitForCompletion(matchID: UUID(), jobID: "j")
             XCTFail("expected to give up")
         } catch {
-            XCTAssertEqual(MatchPipeline.failureReason(for: error), "连接分析服务器超时，请检查手机和电脑是否在同一 Wi-Fi")
+            XCTAssertEqual(MatchPipeline.failureReason(for: error), "连接分析服务器超时，请检查网络后点重试")
         }
 
         await backend.set(pollErrors: [APIError.unauthorized])

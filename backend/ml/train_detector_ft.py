@@ -451,7 +451,7 @@ class EarlyStop:
                              "chunk_min": round(chunk / 60, 1), "improved": improved})
         if self.bad >= self.patience:
             self.reason = f"early stop: no val F1 gain for {self.patience} evals (best {self.best})"
-        elif self.elapsed() + chunk > self.budget_s:
+        elif self.elapsed() + chunk >= self.budget_s:   # >=: a spent (or zero) budget stops even when the clock has not ticked
             self.reason = (f"budget: {self.elapsed() / 60:.0f} min used, next epoch ~{chunk / 60:.0f} min "
                            f"> {self.budget_s / 60:.0f} min")
         if self.reason and args.epochs > epoch:

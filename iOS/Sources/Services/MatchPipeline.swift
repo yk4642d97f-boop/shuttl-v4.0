@@ -628,6 +628,27 @@ final class MatchPipeline {
         if activities[id] != activity { activities[id] = activity }
     }
 
+    // MARK: - SwiftData
+
+    /// The live model, or `matchDeleted` if it is gone. Also a cancellation point.
+    private func current(_ id: PersistentIdentifier) throws -> Match {
+        try Task.checkCancellation()
+        guard let match = fetch(id) else { throw PipelineError.matchDeleted }
+        return match
+    }
+
+    private func fetch(_ id: PersistentIdentifier) -> Match? {
+        if let match: Match = context.registeredModel(for: id) {
+            return match.isDeleted ? nil : match
+        }
+        // Not loaded into this context yet (rare): a user has at most a few hundred matches.
+        return (try? context.fetch(FetchDescriptor<Match>()))?.first { $0.persistentModelID == id }
+    }
+
+    private func persist() {
+        do { try context.save() } catch { ShuttlLog.pipeline.error("save failed: \(error.localizedDescription, privacy: .public)") }
+    }
+
     // MARK: - Policy (static, unit-tested)
 
     /// Where a match without a stored step resumes on the cloud pipeline.
@@ -708,7 +729,7 @@ final class MatchPipeline {
             case .analysisUnusable(let sentence):
                 return sentence
             case .analysisStalled:
-                return "分析任务迟迟没有开始，请确认电脑上的分析服务（Celery worker）正在运行"
+                return "云端分析迟迟没有开始，请稍后点重试"
             case .matchDeleted:
                 return "比赛已删除"
             case .originalAccountRequired:
@@ -723,7 +744,7 @@ final class MatchPipeline {
             case .networkError(let underlying):
                 return networkReason(underlying)
             case .timeout:
-                return "连接分析服务器超时，请检查手机和电脑是否在同一 Wi-Fi"
+                return "连接分析服务器超时，请检查网络后点重试"
             case .uploadFailed(let reason):
                 return "视频上传失败：\(reason)"
             case .serverError(let code, let message):
@@ -741,9 +762,9 @@ final class MatchPipeline {
         let code = (error as? URLError)?.code
         switch code {
         case .cannotConnectToHost?, .cannotFindHost?, .notConnectedToInternet?, .dnsLookupFailed?:
-            return "连不上分析服务器：请确认手机和电脑在同一 Wi-Fi、服务已启动，并允许 Shuttl 访问本地网络"
+            return "连不上分析服务器，请检查网络后点重试"
         case .networkConnectionLost?:
-            return "网络连接中断（上传时请保持 Shuttl 在前台）"
+            return "网络连接中断，请恢复网络后点重试"
         default:
             return "网络错误：\(error.localizedDescription)"
         }

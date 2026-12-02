@@ -159,8 +159,7 @@ def analyze_video(path: str, opts: PipelineOptions | None = None,
     res.rallies = st.run("rallies", 92, lambda: rally.segment_rallies(
         res.track, res.hits, res.segments, meta, res.camera,
         players=res.players or None), default=[]) or []
-    res.rallies = [st.run("shots", 95, lambda r=r: shots.classify_shots(
-        r, res.camera, res.players or None), default=r) for r in res.rallies]
+    _classify_rallies(res, st, shots)
     if opts.bst_manifest:
         _refine_strokes(path, res, opts, st)
     if hasattr(rally, "score_match"):
@@ -169,6 +168,32 @@ def analyze_video(path: str, opts: PipelineOptions | None = None,
 
     res.processing_time_seconds = time.perf_counter() - t_start
     return res
+
+
+def _classify_rallies(res: MatchAnalysis, st: _Stages, shots) -> None:
+    """One "shots" stage over every rally. A rally whose classification throws keeps its
+    unclassified shots; every failure is recorded (rally_errors), not just the last rally's,
+    and the stage reads as failed only when no rally could be classified."""
+    errors: list[str] = []
+    rallies = res.rallies
+
+    def classify_all() -> list[RallyV2]:
+        out = []
+        for i, r in enumerate(rallies):
+            try:
+                out.append(shots.classify_shots(r, res.camera, res.players or None))
+            except Exception as exc:      # one bad rally must not cost the others their types
+                logger.exception("shot classification failed on rally %d", i)
+                errors.append(f"rally {i}: {type(exc).__name__}: {exc}")
+                out.append(r)
+        return out
+
+    res.rallies = st.run("shots", 95, classify_all, default=rallies) or rallies
+    if errors:
+        entry = res.diagnostics.setdefault("stages", {}).setdefault("shots", {})
+        entry["rally_errors"] = errors[:20]
+        if len(errors) == len(rallies):
+            entry.update(ok=False, error=errors[0])
 
 
 def _refine_strokes(path: str, res: MatchAnalysis, opts: PipelineOptions, st: _Stages):

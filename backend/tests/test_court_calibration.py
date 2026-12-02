@@ -667,8 +667,14 @@ def test_sweep2_former_false_accepts(h, dist, lat, pitch, seed, style, want) -> 
     est = cc.calibrate_from_frames(frames, SIZE, diagnostics=d)
     if est is not None:
         assert calib_errors(true, est)["world_max"] < 0.10, (d.get("reason"), calib_errors(true, est))
-    if want is not None:
+    if want == "ok":
         assert d["reason"] == want, d.get("reason")
+    elif want is not None:
+        # The contract is "this former false accept is now rejected". Which of the two
+        # rejecting gates fires first hinges on a near-tie in line evidence that differs
+        # between numpy/BLAS builds (macOS arm64: ambiguous; Windows x86-64: evidence_gate).
+        assert est is None, (d.get("reason"), calib_errors(true, est))
+        assert d["reason"] in (want, "evidence_gate"), d.get("reason")
 
 
 def test_whiteness_colour_models() -> None:

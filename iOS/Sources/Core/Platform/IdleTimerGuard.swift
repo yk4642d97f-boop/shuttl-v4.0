@@ -1,8 +1,8 @@
 import UIKit
 
-/// Keeps the screen awake while any holder needs it (recording a match, analysing
-/// on this phone). Auto-lock would background the app, which stops a recording
-/// and pauses an analysis.
+/// Keeps the screen awake while any holder needs it (the camera while it is live).
+/// Auto-lock would background the app, which stops a recording; uploads continue in
+/// the background URLSession and the analysis itself runs in the cloud.
 @MainActor
 enum IdleTimerGuard {
     private static var holders: [String: Int] = [:]

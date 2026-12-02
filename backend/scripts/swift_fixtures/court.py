@@ -240,7 +240,11 @@ def images() -> dict:
                            "est_errors": t.calib_errors(true, est), "refined_errors": t.calib_errors(true, ref),
                            "auto": auto})
     for match in ("match1", "match2", "match3"):
-        clip = sorted(TEST_SPLIT.glob(f"{match}/video/*.mp4"))[0]
+        clips = sorted(TEST_SPLIT.glob(f"{match}/video/*.mp4"))
+        if not clips:   # TrackNetV2 Test split not downloaded: the sim images still export
+            print(f"  images: {match} skipped (Test split not present)", flush=True)
+            continue
+        clip = clips[0]
         frames = [f for _, f in video_io.sample_frames(str(clip), 24)]
         med = cc._to_image(frames, size)
         auto = trace_calibrate_image(med, size)
@@ -261,7 +265,10 @@ def gates() -> dict:
     false reject and a false accept), a grid of non-badminton lines, a blank image, and
     focal-hint variants. Same trace as `images` plus diagnostics["reason"]."""
     sys.path.insert(0, str(REPO / "tools/venue"))
-    import calib_sweep as cs
+    try:
+        import calib_sweep as cs
+    except ImportError:     # the venue sweep tooling is not part of this repository
+        cs = None
     t = _test_module()
     out: dict = {"cases": []}
 
@@ -281,13 +288,21 @@ def gates() -> dict:
                              "auto": auto, "hinted": hinted})
         print(f"  gates {name}: {d.get('reason')} {[x['reason'] for x in hinted]}", flush=True)
 
-    cases = {c["case"]: c for c in cs.build_cases(3, 5, False)}
-    for cid in (1, 3):
-        c = cases[cid]
-        true = cs.make_camera(c["height_m"], c["dist_m"], c["lat_m"], c["roll_deg"])
-        frames = t.render_frames(true, np.random.default_rng(c["seed"]), n=c["frames"], style=c["style"])
-        f = float(true.K[0, 0])
-        add(f"sweep{cid}", cc._to_image(frames, (cs.W, cs.H)), (cs.W, cs.H), true, hints=(f, 0.6 * f))
+    if cs is not None:
+        cases = {c["case"]: c for c in cs.build_cases(3, 5, False)}
+        for cid in (1, 3):
+            c = cases[cid]
+            true = cs.make_camera(c["height_m"], c["dist_m"], c["lat_m"], c["roll_deg"])
+            frames = t.render_frames(true, np.random.default_rng(c["seed"]), n=c["frames"], style=c["style"])
+            f = float(true.K[0, 0])
+            add(f"sweep{cid}", cc._to_image(frames, (cs.W, cs.H)), (cs.W, cs.H), true, hints=(f, 0.6 * f))
+    else:
+        # Same scenes (0.8 m high tripod 0.5 m behind, seeds of venue cases 1 and 3) rendered
+        # by the test module, as test_auto_low_close_tripod_two_transverse_lines does.
+        for cid, seed in ((1, 10000000), (3, 10000002)):
+            true, frames = t._low_tripod(0.5, seed, "green")
+            f = float(true.K[0, 0])
+            add(f"sweep{cid}", cc._to_image(frames, t.SIZE), t.SIZE, true, hints=(f, 0.6 * f))
     rng = np.random.default_rng(1011)
     true = t.behind_camera(rng)
     frames = t.render_frames(true, rng, style="wood", lines=t._grid_lines(rng))

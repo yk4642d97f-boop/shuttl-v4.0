@@ -122,7 +122,15 @@ def _publish_once(tmp: Path, dest: Path, digest: str, size: int) -> None:
             if os.fstat(existing.fileno()).st_size != size or hashlib.file_digest(existing, 'sha256').hexdigest() != digest:
                 raise UploadConflict('this match already has a different video')
     tmp.unlink()
-    directory = os.open(dest.parent, os.O_RDONLY)
+    _fsync_dir(dest.parent)
+
+
+def _fsync_dir(path: Path) -> None:
+    """Make the new directory entry durable. POSIX only: Windows cannot open a directory
+    as a file, and NTFS journals the metadata update itself."""
+    if os.name != "posix":
+        return
+    directory = os.open(path, os.O_RDONLY)
     try:
         os.fsync(directory)
     finally:

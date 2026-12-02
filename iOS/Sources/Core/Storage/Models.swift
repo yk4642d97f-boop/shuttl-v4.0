@@ -65,7 +65,7 @@ final class Match {
     var failureRetryable: Bool?
     /// Raw `PipelineStep`; nil once the match is done (or before it enters the pipeline).
     var pipelineStepRaw: String?
-    /// Full on-device analysis (MatchAnalysis JSON), relative to Documents.
+    /// Full analysis archive downloaded from the cloud (MatchAnalysis JSON), relative to Documents.
     var analysisPath: String?
 
     @Relationship(deleteRule: .cascade)

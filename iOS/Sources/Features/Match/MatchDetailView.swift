@@ -8,7 +8,7 @@ import SwiftData
 private struct HeroBlock: View {
     let match: Match
     var activity: PipelineActivity?
-    /// Speed from the on-device analysis when there is one (fastest smash, else fastest shot).
+    /// Speed from the downloaded analysis archive when there is one (fastest smash, else fastest shot).
     var analysedSpeed: (kmh: Double, isSmash: Bool)?
     /// On-device result without a court: no speed exists, so the poster prints the shot count.
     var shotsWithoutSpeed: Int?
@@ -334,7 +334,7 @@ struct MatchDetailView: View {
 
     private var smashCount: Int { match.allShots.filter { $0.shotType == .smash }.count }
 
-    /// Analysed on this phone but the court wasn't found: no speeds or landings until corners are placed.
+    /// Analysed in the cloud but the court wasn't found: no speeds or landings until corners are placed.
     private var needsCorners: Bool {
         match.status == .done && results.hasResults && !results.isCalibrated && match.localVideoURL != nil
     }
@@ -541,7 +541,7 @@ struct MatchDetailView: View {
         }
     }
 
-    /// Same as the list's swipe-to-delete: stop any work on it, then remove the row.
+    /// Same as the list's long-press 删除: stop any work on it, then remove the row.
     private func deleteMatch() {
         guard let pipeline, !lifecycleBusy else { return }
         lifecycleBusy = true

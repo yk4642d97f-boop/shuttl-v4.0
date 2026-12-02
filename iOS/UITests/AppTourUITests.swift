@@ -28,7 +28,7 @@ final class AppTourUITests: XCTestCase {
     }
 
     func testWalkEveryScreen() {
-        // 比赛 → the finished match that was analysed on this phone (2:49 long in the demo)
+        // 比赛 → the finished match with a full analysis archive (2:49 long in the demo)
         let card = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "2:49")).firstMatch
         arrive(card, "比赛列表里的已完成比赛")
         card.tap()

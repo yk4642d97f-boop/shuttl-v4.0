@@ -7,7 +7,8 @@ final class VideoIOTests: XCTestCase {
 
     /// Probe + decode a real Test-split clip and compare with the OpenCV reference.
     func testRealClipMatchesOpenCV() async throws {
-        let ref = try fixture("video")
+        // core.py only exports this reference when the TrackNetV2 Test split is downloaded.
+        guard let ref = try? fixture("video") else { throw XCTSkip("Test split not downloaded") }
         let url = repoRoot.appendingPathComponent(try XCTUnwrap(ref["relative_path"]?.string))
         try XCTSkipUnless(FileManager.default.fileExists(atPath: url.path), "Test split not downloaded")
         let src = try await VideoSource.open(url)

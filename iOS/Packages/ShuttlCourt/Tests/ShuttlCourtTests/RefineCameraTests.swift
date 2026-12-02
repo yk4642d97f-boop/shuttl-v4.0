@@ -22,7 +22,12 @@ final class RefineCameraTests: XCTestCase {
             let sz = c["size"]!.ints, size = ImageSize(width: sz[0], height: sz[1])
             jobs.append((c["clip"]!.string!, try ImageFixtures.planes(c["planes"]!.string!, size: size), auto, ref, .auto))
         }
-        XCTAssertEqual(jobs.count, 9)
+        // 3 synthetic scenes x {auto k1, no k1}, plus one per real clip whose median calibrated
+        // (the real clips are only exported when the TrackNetV2 Test split is downloaded).
+        let nSim = j["sim"]?.array?.count ?? 0
+        let nReal = (j["real"]?.array ?? []).filter { $0["refined"]?.cameraModel != nil && $0["auto"]?["camera"]?.cameraModel != nil }.count
+        XCTAssertEqual(nSim, 3)
+        XCTAssertEqual(jobs.count, 2 * nSim + nReal)
         for (name, img, cam0, want, k1) in jobs {
             let feat = Features(img, config: .default)
             let got = CourtCalibration.refineCamera(cam0, features: feat, fitK1: k1)

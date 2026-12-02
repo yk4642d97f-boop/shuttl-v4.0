@@ -1,7 +1,6 @@
 """Real pg_dump/pg_restore rehearsal, only in a named disposable Docker container."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-import fcntl
 import io
 import json
 import os
@@ -11,10 +10,15 @@ import tarfile
 import time
 import uuid
 
+import pytest
+
+# The recovery tool locks with fcntl and fsyncs directories: POSIX hosts only (the GPU
+# machines it migrates between). Skip the module elsewhere instead of breaking collection.
+fcntl = pytest.importorskip("fcntl", reason="recovery tooling is POSIX-only")
+
 from dotenv import dotenv_values
 import psycopg2
 from psycopg2 import sql
-import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 

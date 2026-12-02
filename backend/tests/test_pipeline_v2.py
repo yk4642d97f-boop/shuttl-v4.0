@@ -160,6 +160,39 @@ def _stage_ok(res) -> dict[str, bool]:
     return {k: v["ok"] for k, v in res.diagnostics["stages"].items()}
 
 
+def test_shot_failures_are_counted_per_rally_not_overwritten(video, stubs):
+    """Formerly each rally ran its own "shots" stage under the same name, so the diagnostics
+    showed only the LAST rally: an earlier failure vanished. Now every failing rally is listed,
+    the others keep their types, and the stage fails only if no rally could be classified."""
+    mods, _ = stubs
+    three = [RallyV2(start_frame=10 * i, end_frame=10 * i + 9, shots=[ShotEventV2(
+        hit=HitEvent(frame=10 * i, t=0.0, xy_px=(0.0, 0.0), hitter="near", confidence=0.9), segment=None)])
+        for i in range(3)]
+    mods["rally"].segment_rallies = lambda *a, **k: [RallyV2(r.start_frame, r.end_frame, list(r.shots))
+                                                    for r in three]
+    ok_classify = mods["shots"].classify_shots
+
+    def first_fails(rally, camera, players):
+        if rally.start_frame == 0:
+            raise ValueError("bad flight")
+        return ok_classify(rally, camera, players)
+
+    mods["shots"].classify_shots = first_fails
+    res = analyze_video(video)
+    stage = res.diagnostics["stages"]["shots"]
+    assert stage["ok"] and stage["rally_errors"] == ["rally 0: ValueError: bad flight"]
+    assert [r.shots[0].shot_type for r in res.rallies] == ["unknown", "smash", "smash"]
+
+    def always_fails(rally, camera, players):
+        raise ValueError("no camera model")
+
+    mods["shots"].classify_shots = always_fails
+    res = analyze_video(video)
+    stage = res.diagnostics["stages"]["shots"]
+    assert not stage["ok"] and len(stage["rally_errors"]) == 3 and len(res.rallies) == 3
+    _strict_json(res)
+
+
 def _strict_json(res) -> dict:
     doc = serialize.to_dict(res)
     json.dumps(doc, allow_nan=False)

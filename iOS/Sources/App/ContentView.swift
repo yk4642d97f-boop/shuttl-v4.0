@@ -71,8 +71,8 @@ struct ContentView: View {
             && !(chrome.selectedTab == .record && chrome.deviceLandscape)
     }
 
-    /// Opening on 录像 would start the camera, which heats the phone and holds the analysis
-    /// back. So when a match is analysing or waiting the app opens on 比赛 instead (once per
+    /// Opening on 录像 would start the camera, which heats the phone and drains the battery
+    /// while there is a result to wait for. So when a match is analysing or waiting the app opens on 比赛 instead (once per
     /// launch; 录像 stays one tap away). A launch argument always wins.
     private func openMatchesIfAnalysing() {
         guard !pickedLaunchTab else { return }

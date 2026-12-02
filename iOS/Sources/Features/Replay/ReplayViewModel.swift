@@ -140,7 +140,7 @@ final class ReplayViewModel {
         return Double(fps)
     }
 
-    /// The on-device analysis's per-frame shuttle track, normalised to the upright frame
+    /// The analysis archive's per-frame shuttle track, normalised to the upright frame
     /// (NaN where the shuttle wasn't seen). Empty for server matches, which only have hits.
     private var trackFrames: [SIMD2<Float>] = []
     /// Trail length behind the shuttle.

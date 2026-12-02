@@ -16,7 +16,7 @@ import SwiftData
 ///   -UIDemoLoginRegister     sign-in page opens on 注册
 ///   -UIDemoScrollBottom      start scrolling screens at their bottom edge
 ///   -UIDemoOpenStatus <s>    with -UIDemoOpenMatch: open the first match in status s (failed | analyzing)
-///   -UIDemoSaveNotice        show the "已保存，手机分析中" slip on the record screen
+///   -UIDemoSaveNotice        show the "已保存，上传分析中" slip on the record screen
 ///   -UIDemoResultsTab <tab>  open on-device results on overview | court | rallies | movement
 ///   -UIDemoLandscape         rotate the camera / replay screens to landscape
 ///   -UIDemoReplayAt <s>      replay opens at s seconds (bands, ticks and the rally chip mid-match)
@@ -63,7 +63,7 @@ enum DemoMode {
     }
     /// Pretend the phone is held upright with motion available (the simulator has none).
     static var forcesUpright: Bool { isOn && args.contains("-UIDemoUpright") }
-    /// The seeded on-device analysis has no court (shows the manual-corners card).
+    /// The seeded analysis archive has no court (shows the manual-corners card).
     static var uncalibrated: Bool { isOn && args.contains("-UIDemoUncalibrated") }
     /// Open the corner-drag screen on the match detail page.
     static var opensCalibration: Bool { opensMatch && args.contains("-UIDemoOpenCalibration") }
@@ -169,7 +169,7 @@ enum DemoMode {
             (0.1, 42, .analyzing, .singles, 0),
             (0.9, 38, .done,      .singles, 14),
             (2.2, 55, .done,      .doubles, 18),
-            // Release only analyses on the phone, so the second live match is queued behind the first.
+            // One live match is mid-analysis in the cloud, the other is still queued.
             (3.0, 12, .analyzing, .doubles, 0),
             (5.4, 47, .done,      .singles, 11),
             (8.0, 29, .failed,    .singles, 0),
@@ -184,7 +184,7 @@ enum DemoMode {
                 // Finished demo matches point at a placeholder file so the replay entry is reachable.
                 localVideoPath: plan.status == .done ? NSTemporaryDirectory() + "demo.mov" : nil,
                 courtType: plan.court,
-                // The phone analyses on its own now, so a failure reads like one from ShuttlAnalysis.
+                // A content verdict from the cloud worker (tasks.py AnalysisUnusable), not a retryable error.
                 failureReason: plan.status == .failed
                     ? "没有看到羽毛球。请确认整片球场都在画面里，光线充足。" : nil,
                 pipelineStep: plan.status == .failed || plan.status == .analyzing ? .poll : nil
@@ -193,7 +193,7 @@ enum DemoMode {
             if plan.status == .failed { match.failureRetryable = !failureNotRetryable }
             context.insert(match)
 
-            // The newest finished match carries a full on-device analysis, so the
+            // The newest finished match carries a full analysis archive, so the
             // results screens have real-shaped data to show.
             if plan.status == .done && !seededAnalysis {
                 seededAnalysis = true
@@ -202,7 +202,7 @@ enum DemoMode {
                     analysis.diagnostics["calibration_auto"] = .object(["reason": .string("ok"), "far_m_per_px": .number(0.31)])
                 }
                 if cautions && !uncalibrated {
-                    // Real shapes, read back by the same code as on the phone: 2 of 10 sampled
+                    // Real shapes, read back by the same code as a downloaded archive: 2 of 10 sampled
                     // frames moved (→ "moved"), and two rallies withdrawn by the landing guard.
                     analysis.diagnostics["camera_motion"] = .object([
                         "shifts_px": .array([0, 0, 0, 24, 0, 0, 31, 0, 0, 0].map { .number($0) }),

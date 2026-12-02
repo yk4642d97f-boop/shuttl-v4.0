@@ -192,6 +192,12 @@ func impliedWinner(_ st: BWFScore, _ obs: ServeObservation) -> CourtSide {
 private func dictJSON(_ d: [String: Int]) -> JSONValue { .object(d.mapValues { .int($0) }) }
 private func optStr(_ s: String?) -> JSONValue { s.map { .str($0) } ?? .null }
 
+/// Python-style shorthands used by the score rows below (an int is a JSON number).
+fileprivate extension JSONValue {
+    static func int(_ n: Int) -> JSONValue { .number(Double(n)) }
+    static func str(_ s: String) -> JSONValue { .string(s) }
+}
+
 /// rally.score_match: running BWF score after every rally. One JSON object per
 /// rally with exactly Python's keys (rally, start_frame, end_frame, game, server,
 /// observed_server, service_court, winner, score, games, score_by_player,

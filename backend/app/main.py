@@ -1,32 +1,52 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
 
 from app.api.auth import router as auth_router
 from app.api.matches import router as matches_router
 from app.api.analytics import router as analytics_router
+from app.core.config import MIN_SECRET_LENGTH, settings
 from app.core.database import create_tables
+
+API_VERSION = "4.0.0"
+logger = logging.getLogger(__name__)
+
+
+def check_secret() -> None:
+    """JWTs (access, refresh, upload) are HS256-signed with SECRET_KEY: a shipped placeholder
+    would let anyone mint tokens. Refuse to serve with one outside development."""
+    if not settings.insecure_secret:
+        return
+    msg = (f"SECRET_KEY is a placeholder or shorter than {MIN_SECRET_LENGTH} characters; "
+           "set a random one (e.g. `openssl rand -hex 32`)")
+    if not settings.is_development:
+        raise RuntimeError(msg + " - or ENVIRONMENT=development for local use only")
+    logger.warning("%s (allowed because ENVIRONMENT=%s)", msg, settings.environment)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    check_secret()
     await create_tables()
     yield
 
 
 app = FastAPI(
-    title="ShuttleVision API",
-    version="0.1.0",
+    title="Shuttl API",
+    version=API_VERSION,
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(matches_router, prefix="/matches", tags=["matches"])
@@ -35,7 +55,7 @@ app.include_router(analytics_router, prefix="/matches", tags=["analytics"])
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "shuttlevision-api"}
+    return {"status": "ok", "service": "shuttl-api", "version": API_VERSION}
 
 
 def _model_readiness() -> dict[str, dict[str, bool]]:
